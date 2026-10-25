@@ -1,0 +1,67 @@
+{
+    "name": "silvershop-suite/order-notifications",
+    "description": "A CMS-editable list of order statuses, each driving one configurable customer (and/or admin) email with safe token substitution, fired on order status change. Complements core's single receipt; optionally attaches the invoice PDF and surfaces the shipping tracking code.",
+    "type": "silverstripe-vendormodule",
+    "keywords": ["silverstripe", "silvershop", "ecommerce", "order", "status", "notifications", "email"],
+    "license": "BSD-3-Clause",
+    "authors": [
+        {
+            "name": "Remy Vaartjes",
+            "email": "remy@xd.nl",
+            "role": "Lead developer"
+        },
+        {
+            "name": "SilverShop-Suite Contributors"
+        }
+    ],
+    "require": {
+        "php": "^8.3",
+        "silverstripe/framework": "^6",
+        "silverstripe/cms": "^6",
+        "silvershop/core": "^6.2"
+    },
+    "require-dev": {
+        "cambis/silverstan": "^2.1",
+        "silverstripe/recipe-testing": "^4",
+        "silverstripe/sqlite3": "^4",
+        "squizlabs/php_codesniffer": "^3.0"
+    },
+    "suggest": {
+        "silvershop-suite/invoicing": "Lets a status email attach the latest issued invoice PDF (the AttachInvoice option).",
+        "silvershop-suite/shipping-labels": "Surfaces the shipment tracking code and link ({TrackingCode} / {TrackingLink}, the IncludeTracking option).",
+        "silvershop-suite/notification-log": "Records and attributes every status email via the X-SilverShop-* header tags this module stamps.",
+        "silvershop-suite/order-admin": "Adds the status pill / quick-change UX, a 'send customer email' action and an activity timeline over these notifications.",
+        "tractorcow/silverstripe-fluent": "Localises the per-status Title / Subject / Body copy when installed."
+    },
+    "scripts": {
+        "test": "vendor/bin/phpunit",
+        "stan": "vendor/bin/phpstan analyse --configuration=phpstan.neon --memory-limit=-1",
+        "lint": "vendor/bin/phpcs",
+        "lint:fix": "vendor/bin/phpcbf"
+    },
+    "config": {
+        "allow-plugins": {
+            "composer/installers": true,
+            "silverstripe/recipe-plugin": true,
+            "silverstripe/vendor-plugin": true,
+            "php-http/discovery": false
+        }
+    },
+    "extra": {
+        "branch-alias": {
+            "dev-main": "1.x-dev"
+        }
+    },
+    "autoload": {
+        "psr-4": {
+            "SilverShop\\OrderNotifications\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "SilverShop\\OrderNotifications\\Tests\\": "tests/php/"
+        }
+    },
+    "prefer-stable": true,
+    "minimum-stability": "dev"
+}

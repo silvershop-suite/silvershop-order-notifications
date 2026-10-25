@@ -1,0 +1,12 @@
+---
+Name: silvershop-order-notifications
+After:
+  - '#silvershop'
+---
+SilverShop\Model\Order:
+  extensions:
+    - SilverShop\OrderNotifications\Extension\OrderNotificationExtension
+
+SilverStripe\SiteConfig\SiteConfig:
+  extensions:
+    - SilverShop\OrderNotifications\Extension\OrderNotificationsSiteConfigExtension
