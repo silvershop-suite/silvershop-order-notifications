@@ -13,7 +13,7 @@
     <tbody>
         <% loop $Items %>
         <tr class="silvershop-receipt__row silvershop-receipt__row--item">
-            <td class="silvershop-receipt__cell silvershop-receipt__cell--left">$TableTitle<% if $SubTitle %><br /><span class="silvershop-receipt__subtitle">$SubTitle</span><% end_if %></td>
+            <td class="silvershop-receipt__cell silvershop-receipt__cell--left">$TableTitle<% if $SubTitle %><br /><span class="silvershop-receipt__subtitle">$SubTitle</span><% end_if %><% loop $OrderNotificationLineDetails %><br /><span class="silvershop-receipt__subtitle">$Text</span><% end_loop %></td>
             <td class="silvershop-receipt__cell silvershop-receipt__cell--center">$Quantity</td>
             <td class="silvershop-receipt__cell silvershop-receipt__cell--right">$Total.Nice</td>
         </tr>

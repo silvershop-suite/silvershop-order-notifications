@@ -7,6 +7,10 @@ SilverShop\Model\Order:
   extensions:
     - SilverShop\OrderNotifications\Extension\OrderNotificationExtension
 
+SilverShop\Model\OrderItem:
+  extensions:
+    - SilverShop\OrderNotifications\Extension\OrderItemNotificationExtension
+
 SilverStripe\SiteConfig\SiteConfig:
   extensions:
     - SilverShop\OrderNotifications\Extension\OrderNotificationsSiteConfigExtension

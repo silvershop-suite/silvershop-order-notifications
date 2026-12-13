@@ -8,6 +8,7 @@ use SilverShop\Model\Order;
 use SilverShop\OrderNotifications\Admin\OrderNotificationAdmin;
 use SilverShop\OrderNotifications\Service\OrderNotificationTokenResolver;
 use SilverStripe\Forms\DropdownField;
+use SilverStripe\Forms\FieldList;
 use SilverStripe\Forms\LiteralField;
 use SilverStripe\Forms\ReadonlyField;
 use SilverStripe\ORM\DataObject;
@@ -204,7 +205,7 @@ class OrderNotification extends DataObject
         ];
     }
 
-    public function getCMSFields()
+    public function getCMSFields(): FieldList
     {
         $fields = parent::getCMSFields();
 
@@ -350,8 +351,8 @@ class OrderNotification extends DataObject
     }
 
     /**
-     * Only staff with access to the order emails section: the body goes into customer mail as HTML, so not every CMS user may
-     * write it.
+     * Only staff with access to the order emails section: the body goes into customer mail as HTML, so not every CMS
+     * user may write it.
      */
     public function canView($member = null)
     {

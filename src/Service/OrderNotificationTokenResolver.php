@@ -53,7 +53,8 @@ class OrderNotificationTokenResolver
     private const HTML_TOKEN_KEYS = ['{ItemsTable}'];
 
     /**
-     * Render a plain-text subject: raw scalar substitution, HTML tokens dropped, tags stripped.
+     * Render a plain-text subject: raw scalar substitution, HTML tokens dropped, tags stripped, line breaks made spaces
+     * (a subject is one line; a value with a line break must not start a new header line).
      */
     public function renderSubject(string $template, Order $order): string
     {
@@ -62,7 +63,7 @@ class OrderNotificationTokenResolver
             $map[$htmlToken] = '';
         }
 
-        return trim(strip_tags(strtr($template, $map)));
+        return trim((string) preg_replace('/\s*[\r\n]+\s*/', ' ', strip_tags(strtr($template, $map))));
     }
 
     /**

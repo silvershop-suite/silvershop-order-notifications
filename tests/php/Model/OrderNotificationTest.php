@@ -115,8 +115,8 @@ class OrderNotificationTest extends SapphireTest
     }
 
     /**
-     * The body goes into customer mail as HTML: only staff with access to the order emails section may write it, not every
-     * CMS user.
+     * The body goes into customer mail as HTML: only staff with access to the order emails section may write it, not
+     * every CMS user.
      */
     public function testOnlyStaffOfTheOrderEmailsSectionMayEdit(): void
     {

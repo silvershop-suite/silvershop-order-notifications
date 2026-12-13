@@ -12,10 +12,11 @@ use SilverStripe\SiteConfig\SiteConfig;
 
 /**
  * Applied to {@link Order}. Sends the configurable status email after a status change is saved: the core
- * `onStatusChange($from,$to)` hook ({@link Order::statusTransition()}) runs inside the save, before anything is stored, so it
- * only notes the new status, and `onAfterWrite` sends. A save that fails sends nothing. NOT by enabling core's `log_status` path — which emails
- * on every logged change with a fixed template. This module supersedes that: it looks up the active
- * {@link OrderNotification} for the target status and, if one is configured to send, hands it to the sender.
+ * `onStatusChange($from,$to)` hook ({@link Order::statusTransition()}) runs inside the save, before anything is stored,
+ * so it only notes the new status, and `onAfterWrite` sends. A save that fails sends nothing. NOT by enabling core's
+ * `log_status` path — which emails on every logged change with a fixed template. This module supersedes that: it looks
+ * up the active {@link OrderNotification} for the target status and, if one is configured to send, hands it to the
+ * sender.
  *
  * It never touches `log_status`, and it deliberately leaves the Paid-state receipt to core
  * ({@link \SilverShop\Checkout\OrderEmailNotifier::sendReceipt()}) — the seeded Paid row is customer-OFF, so
@@ -31,8 +32,8 @@ class OrderNotificationExtension extends Extension
     private ?string $pendingStatus = null;
 
     /**
-     * Note an order status transition. Runs inside Order::onBeforeWrite, before the order is stored: sending here would email
-     * the customer about a status that a failing save never stores (and put a slow mail server inside the save).
+     * Note an order status transition. Runs inside Order::onBeforeWrite, before the order is stored: sending here would
+     * email the customer about a status that a failing save never stores (and put a slow mail server inside the save).
      *
      * @param string $fromStatus
      * @param string $toStatus

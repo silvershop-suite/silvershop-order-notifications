@@ -40,6 +40,21 @@ class OrderNotificationTokenResolverTest extends SapphireTest
         );
     }
 
+    /**
+     * A subject is one line: a line break in the template or a value becomes a space.
+     */
+    public function testSubjectIsOneLine(): void
+    {
+        $resolver = OrderNotificationTokenResolver::create();
+        $order = $this->makeOrder("Casey\r\nBcc: x@example.com");
+
+        $subject = $resolver->renderSubject("Order {OrderReference}\nfor {CustomerName}", $order);
+
+        $this->assertStringNotContainsString("\n", $subject);
+        $this->assertStringNotContainsString("\r", $subject);
+        $this->assertStringStartsWith('Order NL-TEST-9 for Casey', $subject);
+    }
+
     public function testBodyEscapesTokenValues(): void
     {
         $resolver = OrderNotificationTokenResolver::create();
