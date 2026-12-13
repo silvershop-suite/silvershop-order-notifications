@@ -113,4 +113,25 @@ class OrderNotificationTest extends SapphireTest
         $row->Active = false;
         $this->assertFalse($row->shouldSend(), 'inactive never sends');
     }
+
+    /**
+     * The body goes into customer mail as HTML: only staff with access to the order emails section may write it, not every
+     * CMS user.
+     */
+    public function testOnlyStaffOfTheOrderEmailsSectionMayEdit(): void
+    {
+        $row = OrderNotification::create();
+
+        $this->logInWithPermission('CMS_ACCESS_SilverStripe\\CMS\\Controllers\\CMSMain');
+        $this->assertFalse($row->canView());
+        $this->assertFalse($row->canEdit());
+        $this->assertFalse($row->canCreate());
+        $this->assertFalse($row->canDelete());
+
+        $this->logInWithPermission('CMS_ACCESS_SilverShop\\OrderNotifications\\Admin\\OrderNotificationAdmin');
+        $this->assertTrue($row->canView());
+        $this->assertTrue($row->canEdit());
+        $this->assertTrue($row->canCreate());
+        $this->assertTrue($row->canDelete());
+    }
 }

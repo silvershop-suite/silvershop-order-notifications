@@ -11,8 +11,9 @@ use SilverStripe\Core\Extension;
 use SilverStripe\SiteConfig\SiteConfig;
 
 /**
- * Applied to {@link Order}. Fires the configurable status email on the core `onStatusChange($from,$to)`
- * extension hook ({@link Order::statusTransition()}), NOT by enabling core's `log_status` path — which emails
+ * Applied to {@link Order}. Sends the configurable status email after a status change is saved: the core
+ * `onStatusChange($from,$to)` hook ({@link Order::statusTransition()}) runs inside the save, before anything is stored, so it
+ * only notes the new status, and `onAfterWrite` sends. A save that fails sends nothing. NOT by enabling core's `log_status` path — which emails
  * on every logged change with a fixed template. This module supersedes that: it looks up the active
  * {@link OrderNotification} for the target status and, if one is configured to send, hands it to the sender.
  *
@@ -25,9 +26,13 @@ use SilverStripe\SiteConfig\SiteConfig;
 class OrderNotificationExtension extends Extension
 {
     /**
-     * React to an order status transition. Runs inside Order::onBeforeWrite (the order is already in the DB
-     * and its Status is the new value), so soft-dep reads (invoice / tracking) are defensive and the normal
-     * operational order is: issue the invoice / create the label BEFORE advancing to the emailing status.
+     * The status this save changes to, sent after the save. Null: nothing to send.
+     */
+    private ?string $pendingStatus = null;
+
+    /**
+     * Note an order status transition. Runs inside Order::onBeforeWrite, before the order is stored: sending here would email
+     * the customer about a status that a failing save never stores (and put a slow mail server inside the save).
      *
      * @param string $fromStatus
      * @param string $toStatus
@@ -35,7 +40,18 @@ class OrderNotificationExtension extends Extension
     public function onStatusChange($fromStatus, $toStatus): void
     {
         $to = (string) $toStatus;
-        if ($to === '' || (string) $fromStatus === $to) {
+        $this->pendingStatus = ($to === '' || (string) $fromStatus === $to) ? null : $to;
+    }
+
+    /**
+     * The status change is stored: send its email. Soft-dep reads (invoice / tracking) are defensive, and the normal
+     * operational order is: issue the invoice / create the label BEFORE advancing to the emailing status.
+     */
+    public function onAfterWrite(): void
+    {
+        $to = $this->pendingStatus;
+        $this->pendingStatus = null;
+        if ($to === null) {
             return;
         }
 

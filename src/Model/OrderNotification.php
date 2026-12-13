@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SilverShop\OrderNotifications\Model;
 
 use SilverShop\Model\Order;
+use SilverShop\OrderNotifications\Admin\OrderNotificationAdmin;
 use SilverShop\OrderNotifications\Service\OrderNotificationTokenResolver;
 use SilverStripe\Forms\DropdownField;
 use SilverStripe\Forms\LiteralField;
@@ -348,23 +349,32 @@ class OrderNotification extends DataObject
             . '<p>Kind regards,<br />{ShopName}</p>';
     }
 
+    /**
+     * Only staff with access to the order emails section: the body goes into customer mail as HTML, so not every CMS user may
+     * write it.
+     */
     public function canView($member = null)
     {
-        return Permission::check('CMS_ACCESS', 'any', $member);
+        return self::canManage($member);
     }
 
     public function canEdit($member = null)
     {
-        return Permission::check('CMS_ACCESS', 'any', $member);
+        return self::canManage($member);
     }
 
     public function canCreate($member = null, $context = [])
     {
-        return Permission::check('CMS_ACCESS', 'any', $member);
+        return self::canManage($member);
     }
 
     public function canDelete($member = null)
     {
-        return Permission::check('CMS_ACCESS', 'any', $member);
+        return self::canManage($member);
+    }
+
+    private static function canManage($member = null): bool
+    {
+        return Permission::check('CMS_ACCESS_' . OrderNotificationAdmin::class, 'any', $member);
     }
 }

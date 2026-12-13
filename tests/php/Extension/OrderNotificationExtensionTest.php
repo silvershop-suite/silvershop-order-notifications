@@ -18,6 +18,10 @@ class OrderNotificationExtensionTest extends SapphireTest
 {
     protected $usesDatabase = true;
 
+    protected static $required_extensions = [
+        Order::class => [FailingStatusChangeExtension::class],
+    ];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -58,6 +62,28 @@ class OrderNotificationExtensionTest extends SapphireTest
         $row->write();
 
         return $row;
+    }
+
+    /**
+     * The email goes after the status is stored: a save that fails sends nothing.
+     */
+    public function testFailedSaveSendsNothing(): void
+    {
+        $this->activeRow('Processing');
+        $order = $this->makeOrder('Unpaid');
+
+        FailingStatusChangeExtension::$fail = true;
+        try {
+            $order->Status = 'Processing';
+            $order->write();
+            $this->fail('The save should fail');
+        } catch (\RuntimeException) {
+        } finally {
+            FailingStatusChangeExtension::$fail = false;
+        }
+
+        $this->assertNull($this->findEmail('customer@example.com'));
+        $this->assertSame('Unpaid', (string) Order::get()->byID($order->ID)->Status);
     }
 
     public function testStatusChangeSendsTheEmailAndWritesAStatusLog(): void
