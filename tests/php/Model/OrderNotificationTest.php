@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace SilverShop\OrderNotifications\Tests\Model;
 
+use SilverShop\Model\Order;
 use SilverShop\OrderNotifications\Model\OrderNotification;
+use SilverShop\OrderNotifications\Tests\Extension\DeferringTestExtension;
 use SilverStripe\Dev\SapphireTest;
 
 /**
@@ -13,6 +15,10 @@ use SilverStripe\Dev\SapphireTest;
 class OrderNotificationTest extends SapphireTest
 {
     protected $usesDatabase = true;
+
+    protected static $required_extensions = [
+        Order::class => [DeferringTestExtension::class],
+    ];
 
     protected function reseed(): void
     {
@@ -133,5 +139,59 @@ class OrderNotificationTest extends SapphireTest
         $this->assertTrue($row->canEdit());
         $this->assertTrue($row->canCreate());
         $this->assertTrue($row->canDelete());
+    }
+
+    /**
+     * The shipped rules: on Sent, pickup orders go to click-and-collect and orders with a delivery time to
+     * delivery-scheduling; on MemberCancelled, a withdrawal goes to the withdrawal module. Without those modules (as
+     * here) no rule counts, so a shop without them gets this module's email.
+     */
+    public function testShippedRulesLeaveTheEmailToTheMoreSpecificModuleOnlyWhenInstalled(): void
+    {
+        $rules = OrderNotification::config()->get('deferred_to');
+        $this->assertSame(
+            'SilverShop\\ClickAndCollect\\Extension\\OrderPickupExtension',
+            $rules['Sent']['click-and-collect']['extension']
+        );
+        $this->assertSame('IsPickup', $rules['Sent']['click-and-collect']['method']);
+        $this->assertSame(
+            'SilverShop\\DeliveryScheduling\\Extension\\OrderSchedulingExtension',
+            $rules['Sent']['delivery-scheduling']['extension']
+        );
+        $this->assertSame('HasSchedule', $rules['Sent']['delivery-scheduling']['method']);
+        $this->assertSame(
+            'SilverShop\\Withdrawal\\Extension\\OrderWithdrawalExtension',
+            $rules['MemberCancelled']['withdrawal']['extension']
+        );
+        $this->assertSame('HasConfirmedWithdrawal', $rules['MemberCancelled']['withdrawal']['method']);
+
+        $this->reseed();
+        $this->assertSame([], OrderNotification::forStatus('Sent')->activeDeferrals());
+        $this->assertNull(OrderNotification::forStatus('Sent')->deferredTo(Order::create()));
+    }
+
+    public function testTheEditFormSaysWhenTheCustomerGetsAnotherEmailInstead(): void
+    {
+        OrderNotification::config()->set('deferred_to', [
+            'Sent' => [
+                'click-and-collect' => [
+                    'extension' => DeferringTestExtension::class,
+                    'method' => 'IsHandledElsewhere',
+                ],
+            ],
+        ]);
+        $this->reseed();
+
+        $sent = OrderNotification::forStatus('Sent')->getCMSFields()->dataFieldByName('NotifyCustomer');
+        $this->assertStringContainsString(
+            'Pickup orders get the "ready to collect" email',
+            (string) $sent->getDescription()
+        );
+
+        $paid = OrderNotification::forStatus('Paid')->getCMSFields()->dataFieldByName('NotifyCustomer');
+        $this->assertStringContainsString('already sends the receipt', (string) $paid->getDescription());
+
+        $processing = OrderNotification::forStatus('Processing')->getCMSFields()->dataFieldByName('NotifyCustomer');
+        $this->assertSame('', (string) $processing->getDescription());
     }
 }

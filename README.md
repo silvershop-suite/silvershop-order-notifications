@@ -13,7 +13,10 @@ It **augments** core, it does not replace it:
 - it never touches core's `Order.Status` enum, the order processor or the `canCancel()` / `canPay()` logic;
 - it fires on the core `onStatusChange($from, $to)` extension hook, **not** by enabling core's `log_status`
   status-email path (which it supersedes);
-- it leaves the Paid-state receipt to core — the seeded *Paid* row is customer-OFF, so there is no double send.
+- it leaves the Paid-state receipt to core — the seeded *Paid* row is customer-OFF, so there is no double send;
+- when a more specific module sends the customer its own email for an order (the pickup place, the delivery time, a
+  withdrawal), that email wins and this module's customer email is left out for that order. See
+  [Who sends which email](#who-sends-which-email).
 
 ## Requirements
 
@@ -39,10 +42,49 @@ A global on/off lives under **Settings → Shop → Send configurable order-stat
 2. Core calls the `onStatusChange` hook; this module looks up the **active** `OrderNotification` whose
    `StatusCode` matches the new status.
 3. If that row is active and set to notify the customer and/or admin, the sender renders its subject + body
-   (token substitution), drops the body into the shared shop-email shell, and sends — in the storefront theme.
+   (token substitution), drops the body into the shared shop-email shell, and sends — in the storefront theme. This
+   happens once the order is saved: a save that fails sends nothing. The customer is left out when a more specific
+   module emails them for this order and status (see below); the admin copy still goes.
 4. Every email is stamped with `X-SilverShop-Notification-Key: order.status.<code>` and `X-SilverShop-Order-ID`
    so [`silvershop-suite/notification-log`](https://github.com/silvershop-suite/silvershop-notification-log)
    can record and attribute it. A customer-visible `OrderStatusLog` is written on send.
+
+## Who sends which email
+
+One email per moment. With the default rows and the suite's other modules installed, the customer gets:
+
+| Moment | Email | Sent by |
+|---|---|---|
+| Order placed | Order confirmation (when switched on) | core, or `silvershop-suite/order-confirmation` |
+| Order with a delivery time is certain (paid, or payment arranged) | "Your order is scheduled" | `silvershop-suite/delivery-scheduling` |
+| **Paid** | Receipt | core, or order-confirmation ("payment received"). This module's *Paid* row is off. |
+| Invoice issued | The invoice PDF (when "Email the invoice" is on) | `silvershop-suite/invoicing` |
+| **Processing** | "Your order is being processed" | this module |
+| Ready for pickup (Pickup tab) | "Your order is ready to collect", with the pickup place | `silvershop-suite/click-and-collect` |
+| Out for delivery (Scheduling tab) | "Your order is on its way", with the delivery time | delivery-scheduling |
+| **Sent** | "Your order is on its way" (+ tracking) | this module, except: a **pickup order** (click-and-collect's "ready to collect" email) and an **order with a delivery time** (delivery-scheduling's "out for delivery" email: mark it out for delivery when it leaves) |
+| **Complete** | "Your order is complete" | this module |
+| **Cancelled by the shop** | "Your order has been cancelled" | this module (+ a credit memo from invoicing for an unpaid invoiced order, when invoices are emailed) |
+| **Cancelled by the customer** | "Your order has been cancelled" | this module, except after a **withdrawal** on the order page (`cancel_order_on_withdrawal`): the customer has `silvershop-suite/withdrawal`'s confirmation |
+| Unpaid, Cart | nothing (rows off) | |
+
+Each exception counts only when that module is installed: a shop without click-and-collect or delivery-scheduling gets
+this module's *Sent* email for every order. The row's edit form says which exceptions apply, under "Email the customer".
+The rules are config, per status (`deferred_to`); to send this module's email as well, set a rule to false:
+
+```yaml
+---
+Name: app-order-notifications
+After: '#silvershop-order-notifications'
+---
+SilverShop\OrderNotifications\Model\OrderNotification:
+  deferred_to:
+    Sent:
+      delivery-scheduling: false
+```
+
+A rule of your own names an extension on `Order` and a method of it that returns true for the orders it emails itself:
+`deferred_to: { Sent: { my-module: { extension: 'My\Extension\OrderExtension', method: 'IsMine' } } }`.
 
 ## Tokens
 

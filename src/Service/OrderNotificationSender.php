@@ -65,14 +65,18 @@ class OrderNotificationSender
      * Send the notification to each enabled audience. Returns true when at least one email went out. Writes a
      * customer-visible {@link OrderStatusLog} once, on a successful send, so the account "order updates", the
      * order-admin timeline and notification-log all see the event. Never throws.
+     *
+     * @param bool $toCustomer False: leave the customer out (another module sends the customer its own email for this
+     *                         order), only the admin copy goes when that is on.
      */
-    public function sendNotification(OrderNotification $notification, Order $order): bool
+    public function sendNotification(OrderNotification $notification, Order $order, bool $toCustomer = true): bool
     {
         if (!$notification->shouldSend() || !$order->exists()) {
             return false;
         }
 
         $sentAny = false;
+        $sentToCustomer = false;
 
         // Emails must render in the storefront theme, not the admin theme (mirrors
         // OrderEmailNotifier::sendStatusChange). Swap the stack for the send and always restore it.
@@ -80,10 +84,11 @@ class OrderNotificationSender
         SSViewer::set_themes(SSViewer::config()->uninherited('themes'));
 
         try {
-            if ($notification->NotifyCustomer) {
+            if ($toCustomer && $notification->NotifyCustomer) {
                 $recipient = (string) $order->getLatestEmail();
                 if ($recipient !== '' && $this->buildAndSend($notification, $order, $recipient, false)) {
                     $sentAny = true;
+                    $sentToCustomer = true;
                 }
             }
 
@@ -98,7 +103,7 @@ class OrderNotificationSender
         }
 
         if ($sentAny) {
-            $this->recordStatusLog($notification, $order);
+            $this->recordStatusLog($notification, $order, $sentToCustomer);
         }
 
         return $sentAny;
@@ -224,7 +229,7 @@ class OrderNotificationSender
         }
     }
 
-    private function recordStatusLog(OrderNotification $notification, Order $order): void
+    private function recordStatusLog(OrderNotification $notification, Order $order, bool $sentToCustomer): void
     {
         try {
             $log = OrderStatusLog::create();
@@ -237,7 +242,7 @@ class OrderNotificationSender
                 ->renderSubject((string) $notification->Subject, $order);
             $log->OrderID = $order->ID;
             // write() bypasses OrderStatusLog's canCreate=false by design.
-            $log->SentToCustomer = (bool) $notification->NotifyCustomer;
+            $log->SentToCustomer = $sentToCustomer;
             $log->VisibleToCustomer = true;
             $log->write();
         } catch (\Throwable $throwable) {

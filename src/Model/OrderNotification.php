@@ -68,6 +68,17 @@ class OrderNotification extends DataObject
 
     private static string $table_name = 'SilverShop_OrderNotification';
 
+    /**
+     * Per status, the more specific modules that send the customer their own email for some orders, so this module's
+     * customer email is left out for those orders (the admin copy still goes):
+     * `StatusCode => [name => ['extension' => <extension class on Order>, 'method' => <Order method>]]`. A rule counts
+     * only when that extension is on Order (the module is installed) and the method returns true for the order. The
+     * defaults are in _config/order-notifications.yml; set a rule to false to send this module's email as well.
+     *
+     * @var array<string, array<string, array{extension: string, method: string}|false>>
+     */
+    private static array $deferred_to = [];
+
     private static array $db = [
         'StatusCode' => 'Varchar(50)',
         'Title' => 'Varchar(100)',
@@ -115,6 +126,42 @@ class OrderNotification extends DataObject
     public function notificationKey(): string
     {
         return 'order.status.' . strtolower((string) $this->StatusCode);
+    }
+
+    /**
+     * The rules of {@link $deferred_to} for this row's status whose module is installed: `name => rule`.
+     *
+     * @return array<string, array{extension: string, method: string}>
+     */
+    public function activeDeferrals(): array
+    {
+        $byStatus = static::config()->get('deferred_to');
+        $rules = is_array($byStatus) ? ($byStatus[(string) $this->StatusCode] ?? []) : [];
+        $active = [];
+        foreach (is_array($rules) ? $rules : [] as $name => $rule) {
+            $extension = is_array($rule) ? (string) ($rule['extension'] ?? '') : '';
+            $method = is_array($rule) ? (string) ($rule['method'] ?? '') : '';
+            if ($extension !== '' && $method !== '' && class_exists($extension) && Order::has_extension($extension)) {
+                $active[(string) $name] = ['extension' => $extension, 'method' => $method];
+            }
+        }
+
+        return $active;
+    }
+
+    /**
+     * The more specific module that sends the customer its own email for this order and status (the name of its rule
+     * in {@link $deferred_to}), or null: then this row's customer email goes.
+     */
+    public function deferredTo(Order $order): ?string
+    {
+        foreach ($this->activeDeferrals() as $name => $rule) {
+            if ($order->hasMethod($rule['method']) && $order->{$rule['method']}()) {
+                return $name;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -233,6 +280,22 @@ class OrderNotification extends DataObject
             );
         }
 
+        // Say when the customer gets another email for this status instead, so a merchant sees why one does not go.
+        $notes = [];
+        if ($this->StatusCode === 'Paid') {
+            $notes[] = _t(
+                self::class . '.PaidReceiptNote',
+                'The shop already sends the receipt when an order is paid. Switching this on sends the customer a'
+                . ' second email.'
+            );
+        }
+        foreach (array_keys($this->activeDeferrals()) as $name) {
+            $notes[] = self::deferralNote($name);
+        }
+        if ($notes !== []) {
+            $fields->dataFieldByName('NotifyCustomer')?->setDescription(implode(' ', $notes));
+        }
+
         $fields->dataFieldByName('Subject')
             ?->setDescription(_t(self::class . '.SubjectDesc', 'Plain text. Tokens below are substituted.'));
 
@@ -300,6 +363,33 @@ class OrderNotification extends DataObject
         }
 
         DB::alteration_message('Seeded ' . count(self::CORE_STATUSES) . ' order-status notifications', 'created');
+    }
+
+    /**
+     * What a merchant reads under "Email the customer" for a rule of {@link $deferred_to}.
+     */
+    private static function deferralNote(string $name): string
+    {
+        return match ($name) {
+            'click-and-collect' => _t(
+                self::class . '.DeferredToClickAndCollect',
+                'Pickup orders get the "ready to collect" email instead, with the pickup place.'
+            ),
+            'delivery-scheduling' => _t(
+                self::class . '.DeferredToDeliveryScheduling',
+                'Orders with a delivery time get the "out for delivery" email instead, with the delivery time: mark'
+                . ' them out for delivery when they leave.'
+            ),
+            'withdrawal' => _t(
+                self::class . '.DeferredToWithdrawal',
+                'After a withdrawal on the order page the customer gets the confirmation of the withdrawal instead.'
+            ),
+            default => _t(
+                self::class . '.DeferredToOther',
+                'Some orders get the email of {module} instead.',
+                ['module' => $name]
+            ),
+        };
     }
 
     private static function defaultTitle(string $code): string

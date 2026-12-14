@@ -20,16 +20,31 @@ use SilverStripe\SiteConfig\SiteConfig;
  *
  * It never touches `log_status`, and it deliberately leaves the Paid-state receipt to core
  * ({@link \SilverShop\Checkout\OrderEmailNotifier::sendReceipt()}) — the seeded Paid row is customer-OFF, so
- * there is no double send.
+ * there is no double send. When a more specific module sends the customer its own email for the order (a pickup order
+ * that click-and-collect tells it is ready, see {@link OrderNotification::deferredTo()}), only the admin copy goes.
  *
  * @extends Extension<Order>
  */
 class OrderNotificationExtension extends Extension
 {
     /**
-     * The status this save changes to, sent after the save. Null: nothing to send.
+     * Per order: the status its current save changes to, sent once that save is stored. Silverstripe shares one
+     * extension instance between all orders, so this is kept per order object: the save of one order may never send
+     * the email of another (one whose save failed, or one saved inside this save).
+     *
+     * @var \WeakMap<Order, string>|null
      */
-    private ?string $pendingStatus = null;
+    private ?\WeakMap $pendingStatus = null;
+
+    /**
+     * A new save starts clean: a status noted by an earlier save of this order that failed is not sent with this one.
+     * Runs before core's status transition (Order::onBeforeWrite calls the extensions first).
+     */
+    public function onBeforeWrite(): void
+    {
+        $pending = $this->pending();
+        unset($pending[$this->getOwner()]);
+    }
 
     /**
      * Note an order status transition. Runs inside Order::onBeforeWrite, before the order is stored: sending here would
@@ -41,7 +56,12 @@ class OrderNotificationExtension extends Extension
     public function onStatusChange($fromStatus, $toStatus): void
     {
         $to = (string) $toStatus;
-        $this->pendingStatus = ($to === '' || (string) $fromStatus === $to) ? null : $to;
+        $pending = $this->pending();
+        if ($to === '' || (string) $fromStatus === $to) {
+            unset($pending[$this->getOwner()]);
+            return;
+        }
+        $pending[$this->getOwner()] = $to;
     }
 
     /**
@@ -50,8 +70,10 @@ class OrderNotificationExtension extends Extension
      */
     public function onAfterWrite(): void
     {
-        $to = $this->pendingStatus;
-        $this->pendingStatus = null;
+        $pending = $this->pending();
+        $owner = $this->getOwner();
+        $to = $pending[$owner] ?? null;
+        unset($pending[$owner]);
         if ($to === null) {
             return;
         }
@@ -70,7 +92,17 @@ class OrderNotificationExtension extends Extension
             return;
         }
 
-        OrderNotificationSender::create()->sendNotification($notification, $order);
+        // The customer gets the more specific module's email instead, when one sends it for this order.
+        $toCustomer = $notification->deferredTo($order) === null;
+        OrderNotificationSender::create()->sendNotification($notification, $order, $toCustomer);
+    }
+
+    /**
+     * @return \WeakMap<Order, string>
+     */
+    private function pending(): \WeakMap
+    {
+        return $this->pendingStatus ??= new \WeakMap();
     }
 
     /**

@@ -14,3 +14,24 @@ SilverShop\Model\OrderItem:
 SilverStripe\SiteConfig\SiteConfig:
   extensions:
     - SilverShop\OrderNotifications\Extension\OrderNotificationsSiteConfigExtension
+
+# Who sends the customer email when a more specific module sends its own for the order (see the README, "Who sends
+# which email"). A rule counts only when its module is installed; this module's admin copy still goes. Set a rule to
+# false in your project to send this module's email as well, e.g. `click-and-collect: false`.
+SilverShop\OrderNotifications\Model\OrderNotification:
+  deferred_to:
+    Sent:
+      # A pickup order is not on its way: click-and-collect's "ready to collect" email has the pickup place.
+      click-and-collect:
+        extension: 'SilverShop\ClickAndCollect\Extension\OrderPickupExtension'
+        method: IsPickup
+      # An order with a delivery time gets delivery-scheduling's "out for delivery" email, with that time.
+      delivery-scheduling:
+        extension: 'SilverShop\DeliveryScheduling\Extension\OrderSchedulingExtension'
+        method: HasSchedule
+    MemberCancelled:
+      # A withdrawal on the order page can cancel the order (cancel_order_on_withdrawal): the customer has the
+      # withdrawal's own confirmation.
+      withdrawal:
+        extension: 'SilverShop\Withdrawal\Extension\OrderWithdrawalExtension'
+        method: HasConfirmedWithdrawal
