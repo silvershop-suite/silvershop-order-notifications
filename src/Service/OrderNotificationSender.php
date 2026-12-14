@@ -15,6 +15,7 @@ use SilverStripe\Core\Injector\Injectable;
 use SilverStripe\ORM\DataList;
 use SilverStripe\ORM\DataObject;
 use SilverStripe\ORM\FieldType\DBHTMLText;
+use SilverStripe\SiteConfig\SiteConfig;
 use SilverStripe\View\SSViewer;
 
 /**
@@ -158,7 +159,7 @@ class OrderNotificationSender
             $headers->addTextHeader(self::HEADER_LABEL, (string) $notification->Title);
         }
 
-        if ($notification->AttachInvoice) {
+        if ($this->shouldAttachInvoice($notification)) {
             $this->attachInvoice($email, $order);
         }
 
@@ -179,6 +180,26 @@ class OrderNotificationSender
                 . $throwable->getMessage());
             return false;
         }
+    }
+
+    /**
+     * Whether the row's "Attach the invoice PDF" applies: not when silvershop-suite/invoicing already emails the
+     * invoice to the customer when it is issued, or the customer would get the same PDF twice.
+     */
+    public function shouldAttachInvoice(OrderNotification $notification): bool
+    {
+        return (bool) $notification->AttachInvoice && !self::invoicingEmailsTheInvoice();
+    }
+
+    /**
+     * True when silvershop-suite/invoicing emails the invoice to the customer when it is issued (its "Email the
+     * invoice to the customer when it is issued" setting).
+     */
+    public static function invoicingEmailsTheInvoice(): bool
+    {
+        $config = SiteConfig::current_site_config();
+
+        return $config->hasField('InvoiceEmailOnIssue') && (bool) $config->getField('InvoiceEmailOnIssue');
     }
 
     /**

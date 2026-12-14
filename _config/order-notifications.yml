@@ -25,10 +25,11 @@ SilverShop\OrderNotifications\Model\OrderNotification:
       click-and-collect:
         extension: 'SilverShop\ClickAndCollect\Extension\OrderPickupExtension'
         method: IsPickup
-      # An order with a delivery time gets delivery-scheduling's "out for delivery" email, with that time.
+      # An order already marked out for delivery has had delivery-scheduling's "out for delivery" email, with its
+      # delivery time. Marked later, the customer gets both: better twice than not at all.
       delivery-scheduling:
         extension: 'SilverShop\DeliveryScheduling\Extension\OrderSchedulingExtension'
-        method: HasSchedule
+        method: IsOutForDelivery
     MemberCancelled:
       # A withdrawal on the order page can cancel the order (cancel_order_on_withdrawal): the customer has the
       # withdrawal's own confirmation.

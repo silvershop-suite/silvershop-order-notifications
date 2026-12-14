@@ -8,6 +8,7 @@ use SilverShop\Model\Order;
 use SilverShop\OrderNotifications\Model\OrderNotification;
 use SilverShop\OrderNotifications\Service\OrderNotificationSender;
 use SilverStripe\Dev\SapphireTest;
+use SilverStripe\SiteConfig\SiteConfig;
 
 /**
  * The sender: header stamping (the notification-log contract), subject rendering, and the guarded soft-deps
@@ -16,6 +17,10 @@ use SilverStripe\Dev\SapphireTest;
 class OrderNotificationSenderTest extends SapphireTest
 {
     protected $usesDatabase = true;
+
+    protected static $required_extensions = [
+        SiteConfig::class => [InvoiceSettingsTestExtension::class],
+    ];
 
     private function makeOrder(): Order
     {
@@ -97,6 +102,28 @@ class OrderNotificationSenderTest extends SapphireTest
         $email = OrderNotificationSender::create()->buildEmail($notification, $order, 'customer@example.com');
 
         $this->assertSame('Your order NL-TEST-5 is on its way', (string) $email->getSubject());
+    }
+
+    public function testTheInvoiceIsLeftOutWhenInvoicingAlreadyEmailsIt(): void
+    {
+        $notification = $this->makeNotification();
+        $notification->AttachInvoice = true;
+        $sender = OrderNotificationSender::create();
+        $config = SiteConfig::current_site_config();
+
+        $config->setField('InvoiceEmailOnIssue', false);
+        $config->write();
+        $this->assertTrue($sender->shouldAttachInvoice($notification));
+
+        $config->setField('InvoiceEmailOnIssue', true);
+        $config->write();
+        $this->assertTrue(OrderNotificationSender::invoicingEmailsTheInvoice());
+        $this->assertFalse($sender->shouldAttachInvoice($notification), 'the customer gets the PDF from invoicing');
+
+        $notification->AttachInvoice = false;
+        $config->setField('InvoiceEmailOnIssue', false);
+        $config->write();
+        $this->assertFalse($sender->shouldAttachInvoice($notification));
     }
 
     public function testBuildEmailWithTrackingOnButAbsentDoesNotFail(): void

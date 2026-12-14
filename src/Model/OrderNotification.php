@@ -13,6 +13,7 @@ use SilverStripe\Forms\LiteralField;
 use SilverStripe\Forms\ReadonlyField;
 use SilverStripe\ORM\DataObject;
 use SilverStripe\ORM\DB;
+use SilverStripe\i18n\i18n;
 use SilverStripe\Security\Permission;
 
 /**
@@ -310,7 +311,8 @@ class OrderNotification extends DataObject
             ?->setDescription(_t(
                 self::class . '.AttachInvoiceDesc',
                 'Attaches the latest issued invoice PDF when silvershop-suite/invoicing is installed and one exists.'
-                . ' Silently skipped otherwise.'
+                . ' Left out when invoicing already emails the invoice to the customer, and silently skipped'
+                . ' otherwise.'
             ));
 
         $fields->dataFieldByName('IncludeTracking')
@@ -343,26 +345,54 @@ class OrderNotification extends DataObject
             return;
         }
 
-        $sort = 0;
-        foreach (self::CORE_STATUSES as $code) {
-            $notifyCustomer = in_array($code, self::DEFAULT_NOTIFY_CUSTOMER, true);
+        // Written in the site's own default language, not in that of whoever runs dev/build (the command line's, or a
+        // visitor's language picked by Fluent).
+        i18n::with_locale(self::seedLocale(), static function (): void {
+            $sort = 0;
+            foreach (self::CORE_STATUSES as $code) {
+                $notifyCustomer = in_array($code, self::DEFAULT_NOTIFY_CUSTOMER, true);
 
-            $row = self::create();
-            $row->StatusCode = $code;
-            $row->Title = _t(self::class . '.seed_' . $code . '_title', self::defaultTitle($code));
-            $row->Subject = _t(self::class . '.seed_' . $code . '_subject', self::defaultSubject($code));
-            $row->Body = _t(self::class . '.seed_' . $code . '_body', self::defaultBody($code));
-            $row->NotifyCustomer = $notifyCustomer;
-            $row->NotifyAdmin = false;
-            $row->AttachInvoice = false;
-            // Default the tracking surfacing on for the "Sent" (shipped) milestone.
-            $row->IncludeTracking = $code === 'Sent';
-            $row->Active = true;
-            $row->Sort = ++$sort;
-            $row->write();
-        }
+                $row = self::create();
+                $row->StatusCode = $code;
+                $row->Title = _t(self::class . '.seed_' . $code . '_title', self::defaultTitle($code));
+                $row->Subject = _t(self::class . '.seed_' . $code . '_subject', self::defaultSubject($code));
+                $row->Body = _t(self::class . '.seed_' . $code . '_body', self::defaultBody($code));
+                $row->NotifyCustomer = $notifyCustomer;
+                $row->NotifyAdmin = false;
+                $row->AttachInvoice = false;
+                // Default the tracking surfacing on for the "Sent" (shipped) milestone.
+                $row->IncludeTracking = $code === 'Sent';
+                $row->Active = true;
+                $row->Sort = ++$sort;
+                $row->write();
+            }
+        });
 
         DB::alteration_message('Seeded ' . count(self::CORE_STATUSES) . ' order-status notifications', 'created');
+    }
+
+    /**
+     * The language the default emails are written in: the site's default language, that is Fluent's default locale when
+     * Fluent is installed, else `i18n.default_locale`.
+     */
+    public static function seedLocale(): string
+    {
+        $fluentLocale = 'TractorCow\\Fluent\\Model\\Locale';
+        if (class_exists($fluentLocale)) {
+            try {
+                $default = call_user_func([$fluentLocale, 'getDefault']);
+                $code = $default instanceof DataObject ? $default->getField('Locale') : null;
+                if (is_string($code) && $code !== '') {
+                    return $code;
+                }
+            } catch (\Throwable) {
+                // No locales yet: fall back to the site's i18n default.
+            }
+        }
+
+        $locale = i18n::config()->get('default_locale');
+
+        return is_string($locale) && $locale !== '' ? $locale : i18n::get_locale();
     }
 
     /**
@@ -377,8 +407,9 @@ class OrderNotification extends DataObject
             ),
             'delivery-scheduling' => _t(
                 self::class . '.DeferredToDeliveryScheduling',
-                'Orders with a delivery time get the "out for delivery" email instead, with the delivery time: mark'
-                . ' them out for delivery when they leave.'
+                'An order already marked out for delivery has had the "out for delivery" email with its delivery time,'
+                . ' so it does not get this one. Mark orders out for delivery before setting them to Sent, or the'
+                . ' customer gets both.'
             ),
             'withdrawal' => _t(
                 self::class . '.DeferredToWithdrawal',
@@ -410,14 +441,14 @@ class OrderNotification extends DataObject
     private static function defaultSubject(string $code): string
     {
         return match ($code) {
-            'Unpaid' => 'Your order {OrderReference} — awaiting payment',
-            'Paid' => 'Your order {OrderReference} — payment received',
-            'Processing' => 'Your order {OrderReference} is being processed',
-            'Sent' => 'Your order {OrderReference} is on its way',
-            'Complete' => 'Your order {OrderReference} is complete',
-            'AdminCancelled', 'MemberCancelled' => 'Your order {OrderReference} has been cancelled',
-            'Cart' => 'Your cart {OrderReference}',
-            default => 'Your order {OrderReference}',
+            'Unpaid' => 'Your order #{OrderReference} — awaiting payment',
+            'Paid' => 'Your order #{OrderReference} — payment received',
+            'Processing' => 'Your order #{OrderReference} is being processed',
+            'Sent' => 'Your order #{OrderReference} is on its way',
+            'Complete' => 'Your order #{OrderReference} is complete',
+            'AdminCancelled', 'MemberCancelled' => 'Your order #{OrderReference} has been cancelled',
+            'Cart' => 'Your cart #{OrderReference}',
+            default => 'Your order #{OrderReference}',
         };
     }
 

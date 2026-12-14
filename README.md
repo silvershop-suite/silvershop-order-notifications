@@ -34,6 +34,10 @@ Then run `dev/build?flush=all`. This seeds one notification row per core order s
 *Processing*, *Sent*, *Complete*, *Admin cancelled* and *Member cancelled* rows email the customer by default;
 *Unpaid*, *Paid* and *Cart* are seeded off. Edit everything under **CMS → Order emails**.
 
+The texts are written in the site's default language: Fluent's default locale when Fluent is installed, else
+`i18n.default_locale` (so set that before the first `dev/build`). Subjects read "Your order #ORD-…", like the other
+shop emails.
+
 A global on/off lives under **Settings → Shop → Send configurable order-status emails**.
 
 ## How it works
@@ -62,7 +66,7 @@ One email per moment. With the default rows and the suite's other modules instal
 | **Processing** | "Your order is being processed" | this module |
 | Ready for pickup (Pickup tab) | "Your order is ready to collect", with the pickup place | `silvershop-suite/click-and-collect` |
 | Out for delivery (Scheduling tab) | "Your order is on its way", with the delivery time | delivery-scheduling |
-| **Sent** | "Your order is on its way" (+ tracking) | this module, except: a **pickup order** (click-and-collect's "ready to collect" email) and an **order with a delivery time** (delivery-scheduling's "out for delivery" email: mark it out for delivery when it leaves) |
+| **Sent** | "Your order is on its way" (+ tracking) | this module, except: a **pickup order** (click-and-collect's "ready to collect" email) and an **order already marked out for delivery** (it had delivery-scheduling's "out for delivery" email: mark orders out for delivery before setting them to Sent, or the customer gets both) |
 | **Complete** | "Your order is complete" | this module |
 | **Cancelled by the shop** | "Your order has been cancelled" | this module (+ a credit memo from invoicing for an unpaid invoiced order, when invoices are emailed) |
 | **Cancelled by the customer** | "Your order has been cancelled" | this module, except after a **withdrawal** on the order page (`cancel_order_on_withdrawal`): the customer has `silvershop-suite/withdrawal`'s confirmation |
@@ -108,7 +112,9 @@ token *values* are HTML-escaped, the merchant-authored body HTML is trusted, and
 
 All are `suggest`-level and guarded — the module works with or without them:
 
-- **silvershop-suite/invoicing** — the `AttachInvoice` option attaches the latest issued invoice PDF.
+- **silvershop-suite/invoicing** — the `AttachInvoice` option attaches the latest issued invoice PDF. It is left out
+  when invoicing already emails the invoice ("Email the invoice to the customer when it is issued"), so the customer
+  never gets the same PDF twice.
 - **silvershop-suite/shipping-labels** — the `IncludeTracking` option fills `{TrackingCode}` / `{TrackingLink}`.
 - **silvershop-suite/notification-log** — captures and attributes every email via the header tags above.
 - **silvershop-suite/order-admin** — adds the status pill / quick-change UX and an activity timeline.
