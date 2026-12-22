@@ -182,7 +182,10 @@ class OrderNotificationTest extends SapphireTest
         try {
             $this->reseed();
             $this->assertSame('nl_NL', OrderNotification::seedLocale());
-            $this->assertSame('Je order #{OrderReference} is onderweg', OrderNotification::forStatus('Sent')->Subject);
+            $this->assertSame(
+                'Bestelling #{OrderReference} is onderweg',
+                OrderNotification::forStatus('Sent')->Subject
+            );
             $this->assertSame('en_US', i18n::get_locale(), 'the language of the request is left as it was');
         } finally {
             i18n::set_locale($locale);

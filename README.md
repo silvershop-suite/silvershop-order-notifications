@@ -117,7 +117,6 @@ All are `suggest`-level and guarded — the module works with or without them:
   never gets the same PDF twice.
 - **silvershop-suite/shipping-labels** — the `IncludeTracking` option fills `{TrackingCode}` / `{TrackingLink}`.
 - **silvershop-suite/notification-log** — captures and attributes every email via the header tags above.
-- **silvershop-suite/order-admin** — adds the status pill / quick-change UX and an activity timeline.
 - **tractorcow/silverstripe-fluent** — localises the per-status `Title` / `Subject` / `Body` copy.
 
 ## Configuration

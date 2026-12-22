@@ -30,7 +30,6 @@
         "silvershop-suite/invoicing": "Lets a status email attach the latest issued invoice PDF (the AttachInvoice option).",
         "silvershop-suite/shipping-labels": "Surfaces the shipment tracking code and link ({TrackingCode} / {TrackingLink}, the IncludeTracking option).",
         "silvershop-suite/notification-log": "Records and attributes every status email via the X-SilverShop-* header tags this module stamps.",
-        "silvershop-suite/order-admin": "Adds the status pill / quick-change UX, a 'send customer email' action and an activity timeline over these notifications.",
         "tractorcow/silverstripe-fluent": "Localises the per-status Title / Subject / Body copy when installed."
     },
     "scripts": {
